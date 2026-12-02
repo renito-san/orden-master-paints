@@ -100,8 +100,9 @@ footer .btn-blue{flex:1}
 </header>
 <main id="list"></main>
 <footer>
-  <button class="btn btn-blue" id="btnExport">Exportar hoja Excel</button>
-  <button class="btn btn-ghost" id="btnClear">Borrar todo</button>
+  <button class="btn btn-blue" id="btnPDF">PDF para imprimir</button>
+  <button class="btn btn-soft" id="btnExport">Excel</button>
+  <button class="btn btn-ghost" id="btnClear">Borrar</button>
 </footer>
 
 <div class="sheet" id="sheet">
@@ -385,6 +386,101 @@ $('#btnClear').addEventListener('click', () => {
   if (confirm('¿Borrar TODOS los números de INV y ORD de la app? Esto no toca tu hoja de Drive.')){
     state = {}; save(); render(); toast('Todo borrado en la app.');
   }
+});
+/* ---------- PDF para imprimir ---------- */
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+let pdfReady = null;
+function ensurePDF(){
+  if (!pdfReady) pdfReady = (async () => {
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (!window.__autotableLoaded){ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'); window.__autotableLoaded = true; }
+  })();
+  return pdfReady;
+}
+const byRC = {};
+for (const p of PRODUCTS) byRC[p.row + '_' + p.col] = p;
+function pdfSegRows(a, b){
+  const rows = [];
+  const isCode = s => typeof s === 'string' && /^[A-Z]{1,3}\s?\d/.test(s.trim());
+  const isSkip = s => typeof s === 'string' && (s.startsWith('HOJA DE ORDENES') || s.startsWith('NOMBRE CLIENTE') || s.trim() === 'CODIGO');
+  for (let r = a; r <= b; r++){
+    const g = GRID[r - 1]; if (!g) continue;
+    if (isSkip(g[0]) && isSkip(g[9])) continue;
+    const side = base => {
+      const code = g[base];
+      if (typeof code === 'string' && code.trim() && !isCode(code) && !isSkip(code)) return {cat: code.trim()};
+      if (isCode(code)){
+        const p = byRC[r + '_' + (base === 0 ? 1 : 10)];
+        const v = p ? getV(p) : {};
+        const inv = (v.i !== undefined && v.i !== '') ? v.i : (g[base + 4] ?? '');
+        const ord = (v.o !== undefined && v.o !== '') ? v.o : (g[base + 5] ?? '');
+        const price = parseFloat(g[base + 6]) || 0;
+        const tot = (parseFloat(ord) || 0) * price;
+        return {cells: [String(code).trim(), String(g[base + 1] || '').trim(), String(g[base + 2] || '').trim(),
+          inv === '' ? '' : String(inv), ord === '' ? '' : String(ord), price ? price.toFixed(2) : '', tot ? tot.toFixed(2) : '']};
+      }
+      return {cells: ['', '', '', '', '', '', '']};
+    };
+    const L = side(0), R = side(9);
+    if (L.cells && R.cells && L.cells.every(c => c === '') && R.cells.every(c => c === '')) continue;
+    const row = [];
+    const catStyle = {fillColor: [238, 241, 248], fontStyle: 'bold', textColor: [37, 60, 127]};
+    if (L.cat) row.push({content: L.cat, colSpan: 7, styles: catStyle}); else row.push(...L.cells);
+    if (R.cat) row.push({content: R.cat, colSpan: 7, styles: catStyle}); else row.push(...R.cells);
+    rows.push(row);
+  }
+  return rows;
+}
+$('#btnPDF').addEventListener('click', async () => {
+  toast('Generando el PDF…');
+  try {
+    await ensurePDF();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({unit: 'pt', format: 'letter', orientation: 'portrait'});
+    const W = doc.internal.pageSize.getWidth();
+    const logoSrc = document.querySelector('.brand img').src;
+    const d = new Date();
+    const fecha = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    let grand = 0;
+    for (const p of PRODUCTS){ const v = getV(p); grand += (parseFloat(v.o) || 0) * (parseFloat(p.price) || 0); }
+    const head = [['CODIGO', 'DESCRIPCION', 'UM', 'INV', 'ORD', '$', 'TOTAL', 'CODIGO', 'DESCRIPCION', 'UM', 'INV', 'ORD', '$', 'TOTAL']];
+    const colW = {0: 46, 1: 100, 2: 20, 3: 26, 4: 26, 5: 30, 6: 34, 7: 46, 8: 100, 9: 20, 10: 26, 11: 26, 12: 30, 13: 34};
+    const columnStyles = {}; for (const k in colW) columnStyles[k] = {cellWidth: colW[k]};
+    const segs = [[7, 75], [76, 143], [144, 211]];
+    segs.forEach((seg, idx) => {
+      if (idx > 0) doc.addPage();
+      try { doc.addImage(logoSrc, 'PNG', 24, 16, 108, 47); } catch(e){}
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(37, 60, 127);
+      doc.text('HOJA DE ORDENES ELECTRONICA', 150, 34);
+      doc.setFontSize(10); doc.setTextColor(90, 100, 115);
+      doc.text('REV. 05.25', 150, 50);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(26, 35, 50);
+      doc.text('NOMBRE CLIENTE: Ferreteria Cosme Patillas', W - 24, 34, {align: 'right'});
+      doc.text('Fecha: ' + fecha, W - 24, 50, {align: 'right'});
+      doc.autoTable({
+        head: head, body: pdfSegRows(seg[0], seg[1]),
+        startY: 72, margin: {left: 24, right: 24, top: 72, bottom: 30},
+        theme: 'grid', styles: {fontSize: 6.8, cellPadding: 2.2, lineColor: [200, 205, 214], lineWidth: 0.4, textColor: [26, 35, 50]},
+        headStyles: {fillColor: [37, 60, 127], textColor: [255, 255, 255], fontSize: 6.4, fontStyle: 'bold', halign: 'center'},
+        columnStyles: columnStyles,
+        didDrawPage: () => {
+          doc.setFontSize(8); doc.setTextColor(138, 148, 166);
+          doc.text('Página ' + (idx + 1) + ' de 3 · Orden Master Paints · Master Group', W / 2, doc.internal.pageSize.getHeight() - 14, {align: 'center'});
+        }
+      });
+      if (idx === segs.length - 1){
+        let y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 700) + 22;
+        if (y > doc.internal.pageSize.getHeight() - 70){ doc.addPage(); y = 60; }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(37, 60, 127);
+        doc.text('TOTAL DE LA ORDEN: $' + grand.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), 24, y);
+        doc.setFontSize(10); doc.setTextColor(90, 100, 115);
+        doc.text('Total + 10.5%: $' + (grand * 1.105).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), 24, y + 16);
+      }
+    });
+    const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    doc.save('Hoja de Ordenes MPC Rev 05.25 — ' + stamp + '.pdf');
+    toast('PDF generado — listo para imprimir o compartir.');
+  } catch(e){ toast('No se pudo generar el PDF. Revisa la conexión e intenta de nuevo.'); }
 });
 /* ---------- Toast ---------- */
 let toastT = null;
