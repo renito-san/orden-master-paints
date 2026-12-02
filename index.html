@@ -414,19 +414,17 @@ function pdfSegRows(a, b){
         const v = p ? getV(p) : {};
         const inv = (v.i !== undefined && v.i !== '') ? v.i : (g[base + 4] ?? '');
         const ord = (v.o !== undefined && v.o !== '') ? v.o : (g[base + 5] ?? '');
-        const price = parseFloat(g[base + 6]) || 0;
-        const tot = (parseFloat(ord) || 0) * price;
         return {cells: [String(code).trim(), String(g[base + 1] || '').trim(), String(g[base + 2] || '').trim(),
-          inv === '' ? '' : String(inv), ord === '' ? '' : String(ord), price ? price.toFixed(2) : '', tot ? tot.toFixed(2) : '']};
+          inv === '' ? '' : String(inv), ord === '' ? '' : String(ord)]};
       }
-      return {cells: ['', '', '', '', '', '', '']};
+      return {cells: ['', '', '', '', '']};
     };
     const L = side(0), R = side(9);
     if (L.cells && R.cells && L.cells.every(c => c === '') && R.cells.every(c => c === '')) continue;
     const row = [];
     const catStyle = {fillColor: [238, 241, 248], fontStyle: 'bold', textColor: [37, 60, 127]};
-    if (L.cat) row.push({content: L.cat, colSpan: 7, styles: catStyle}); else row.push(...L.cells);
-    if (R.cat) row.push({content: R.cat, colSpan: 7, styles: catStyle}); else row.push(...R.cells);
+    if (L.cat) row.push({content: L.cat, colSpan: 5, styles: catStyle}); else row.push(...L.cells);
+    if (R.cat) row.push({content: R.cat, colSpan: 5, styles: catStyle}); else row.push(...R.cells);
     rows.push(row);
   }
   return rows;
@@ -441,10 +439,8 @@ $('#btnPDF').addEventListener('click', async () => {
     const logoSrc = document.querySelector('.brand img').src;
     const d = new Date();
     const fecha = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-    let grand = 0;
-    for (const p of PRODUCTS){ const v = getV(p); grand += (parseFloat(v.o) || 0) * (parseFloat(p.price) || 0); }
-    const head = [['CODIGO', 'DESCRIPCION', 'UM', 'INV', 'ORD', '$', 'TOTAL', 'CODIGO', 'DESCRIPCION', 'UM', 'INV', 'ORD', '$', 'TOTAL']];
-    const colW = {0: 46, 1: 100, 2: 20, 3: 26, 4: 26, 5: 30, 6: 34, 7: 46, 8: 100, 9: 20, 10: 26, 11: 26, 12: 30, 13: 34};
+    const head = [['CODIGO', 'DESCRIPCION', 'UM', 'INV', 'ORD', 'CODIGO', 'DESCRIPCION', 'UM', 'INV', 'ORD']];
+    const colW = {0: 50, 1: 144, 2: 24, 3: 32, 4: 32, 5: 50, 6: 144, 7: 24, 8: 32, 9: 32};
     const columnStyles = {}; for (const k in colW) columnStyles[k] = {cellWidth: colW[k]};
     const segs = [[7, 75], [76, 143], [144, 211]];
     segs.forEach((seg, idx) => {
@@ -460,22 +456,14 @@ $('#btnPDF').addEventListener('click', async () => {
       doc.autoTable({
         head: head, body: pdfSegRows(seg[0], seg[1]),
         startY: 72, margin: {left: 24, right: 24, top: 72, bottom: 30},
-        theme: 'grid', styles: {fontSize: 6.8, cellPadding: 2.2, lineColor: [200, 205, 214], lineWidth: 0.4, textColor: [26, 35, 50]},
-        headStyles: {fillColor: [37, 60, 127], textColor: [255, 255, 255], fontSize: 6.4, fontStyle: 'bold', halign: 'center'},
+        theme: 'grid', styles: {fontSize: 7.4, cellPadding: 2.4, lineColor: [200, 205, 214], lineWidth: 0.4, textColor: [26, 35, 50]},
+        headStyles: {fillColor: [37, 60, 127], textColor: [255, 255, 255], fontSize: 7, fontStyle: 'bold', halign: 'center'},
         columnStyles: columnStyles,
         didDrawPage: () => {
           doc.setFontSize(8); doc.setTextColor(138, 148, 166);
           doc.text('Página ' + (idx + 1) + ' de 3 · Orden Master Paints · Master Group', W / 2, doc.internal.pageSize.getHeight() - 14, {align: 'center'});
         }
       });
-      if (idx === segs.length - 1){
-        let y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 700) + 22;
-        if (y > doc.internal.pageSize.getHeight() - 70){ doc.addPage(); y = 60; }
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(37, 60, 127);
-        doc.text('TOTAL DE LA ORDEN: $' + grand.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), 24, y);
-        doc.setFontSize(10); doc.setTextColor(90, 100, 115);
-        doc.text('Total + 10.5%: $' + (grand * 1.105).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), 24, y + 16);
-      }
     });
     const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     doc.save('Hoja de Ordenes MPC Rev 05.25 — ' + stamp + '.pdf');
