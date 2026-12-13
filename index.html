@@ -44,8 +44,15 @@ main{padding:14px 12px 0}
 .row.done{box-shadow:inset 3px 0 0 var(--ok),0 1px 3px rgba(26,35,50,.05)}
 .info{flex:1;min-width:0}
 .code{font-weight:700;font-size:15.5px;color:var(--blue)}
-.desc{font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.desc{font-size:13px;color:var(--ink);line-height:1.3;margin-top:1px}
 .meta{font-size:11px;color:var(--mut);margin-top:1px}
+.coderow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.basebadge{font-size:11px;font-weight:800;letter-spacing:.4px;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.basebadge.ptb{background:#e3ebff;color:#1d3fae;border:1.5px solid #9db8f5}
+.basebadge.mtb{background:#ffe9bd;color:#8a5a00;border:1.5px solid #eda93c}
+.basebadge.acc{background:#ffd9e8;color:#8f1249;border:1.5px solid #f28bb4}
+.basebadge.bw{background:#e6e6e6;color:#333;border:1.5px solid #999}
+.basebadge.blk{background:#2b2b2b;color:#fff;border:1.5px solid #2b2b2b}
 .qtys{display:flex;gap:8px}
 .qty{display:flex;flex-direction:column;align-items:center;gap:3px}
 .qty label{font-size:9px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
@@ -200,6 +207,15 @@ function matchFilter(p){
   }
   return true;
 }
+function baseFor(p){
+  const d = ' ' + (p.desc || '').toUpperCase().replace(/\./g, ' ') + ' ';
+  if (d.includes(' BONE WHITE ')) return ['BONE WHITE', 'bw'];
+  if (/\bACCENT\b/.test(d) || d.includes(' ACC ')) return ['ACCENT', 'acc'];
+  if (/\bMTB\b/.test(d)) return ['MTB · MEDIUM', 'mtb'];
+  if (/\bPTB\b/.test(d) || d.includes(' P-WHITE ') || d.includes(' P WHITE ')) return ['PTB · PASTEL', 'ptb'];
+  if (/\bBLACK\b/.test(d)) return ['BLACK', 'blk'];
+  return null;
+}
 function render(){
   const list = $('#list'); list.innerHTML = '';
   const groups = new Map();
@@ -216,9 +232,11 @@ function render(){
       const v = getV(p);
       const row = document.createElement('div'); row.className = 'row' + (hasInv(v) ? ' done' : '');
       const ph = photoFor(p);
+      const bf = baseFor(p);
       row.innerHTML =
         (ph ? '<img class="thumb" src="' + ph + '" alt="">' : '') +
-        '<div class="info"><div class="code">' + p.code + '</div>' +
+        '<div class="info"><div class="coderow"><span class="code">' + p.code + '</span>' +
+        (bf ? '<span class="basebadge ' + bf[1] + '">' + bf[0] + '</span>' : '') + '</div>' +
         '<div class="desc">' + p.desc + '</div>' +
         '<div class="meta">' + p.um + '</div></div>' +
         '<div class="qtys">' +
