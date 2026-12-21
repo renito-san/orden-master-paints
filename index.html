@@ -15,7 +15,7 @@
 :root{--blue:#253c7f;--blue-soft:#eef1f8;--ink:#1a2332;--mut:#8a94a6;--bg:#f6f7f9;--card:#fff;--line:#eceef2;--ok:#1b9e4b;--red:#d92b1c;--radius:16px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:158px;touch-action:manipulation}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:150px;touch-action:manipulation}
 header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 16px 10px}
 .brand{display:flex;align-items:center;gap:12px}
 .brand img{height:44px;width:auto;display:block}
@@ -134,9 +134,6 @@ footer .btn-blue{flex:1}
   <div class="frow2">
     <button class="btn btn-sec" id="btnBackup">⬇ Respaldo<span class="bkdot" id="bkDot"></span></button>
     <button class="btn btn-sec" id="btnRestore">⬆ Restaurar</button>
-  </div>
-  <div class="frow2">
-    <button class="btn btn-sec" id="btnShare">💬 Enviar tabla por WhatsApp</button>
   </div>
 </footer>
 <input type="file" id="fileRestore" accept=".json,application/json" style="display:none">
@@ -560,26 +557,6 @@ $('#btnBackup').addEventListener('click', () => {
     toast('Respaldo bajado: ' + n + ' números y ' + nf + ' fotos.');
   }
 });
-/* ---------- Enviar la TABLA LLENA (PDF) por WhatsApp (corrección de René 2026-12-21: la tabla, no un texto) ---------- */
-$('#btnShare').addEventListener('click', async () => {
-  if (!confirmFaltan('¿La envío así por WhatsApp?')) return;
-  toast('Preparando tu tabla…');
-  try {
-    const built = await buildFilledPDF();
-    const file = new File([built.blob], built.fname, {type: 'application/pdf'});
-    if (navigator.canShare && navigator.canShare({files: [file]})){
-      try {
-        await navigator.share({files: [file]});
-        toast('Tabla lista para enviar: ' + built.n + ' números.');
-        return;
-      } catch(e){
-        if (e && e.name === 'AbortError'){ toast('Envío cancelado: tócalo de nuevo cuando quieras.'); return; }
-      }
-    }
-    download(built.fname, built.blob);
-    toast('Tu tabla bajó como PDF: ' + built.n + ' números.');
-  } catch(e){ toast('No se pudo preparar la tabla. Revisa la conexión e intenta de nuevo.'); }
-});
 $('#btnRestore').addEventListener('click', () => $('#fileRestore').click());
 $('#fileRestore').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = '';
@@ -638,14 +615,14 @@ function ensurePdfLib(){
   if (!pdfLibReady) pdfLibReady = (async () => { if (!window.PDFLib) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'); })();
   return pdfLibReady;
 }
-/* Aviso de productos sin contar, compartido por «Llenar el documento» y «Enviar tabla por WhatsApp». */
+/* Aviso de productos sin contar, de «Llenar el documento». */
 function confirmFaltan(pregunta){
   const faltan = PRODUCTS.filter(p => { const v = state[p.code]; return !v || ((v.i === undefined || v.i === '') && (v.o === undefined || v.o === '')); });
   if (!faltan.length) return true;
   const lista = faltan.slice(0, 10).map(p => p.code).join(', ');
   return confirm('Te faltan ' + faltan.length + ' productos por contar: ' + lista + (faltan.length > 10 ? ' y ' + (faltan.length - 10) + ' más' : '') + '.\n\n' + pregunta);
 }
-/* Construye el PDF de la tabla llena; lo usan «Llenar el documento» y «Enviar tabla por WhatsApp». */
+/* Construye el PDF de la tabla llena; lo usa «Llenar el documento». */
 async function buildFilledPDF(){
     await ensurePdfLib();
     const bin = atob(PDF_B64);
