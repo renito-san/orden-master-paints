@@ -136,7 +136,7 @@ footer .btn-blue{flex:1}
     <button class="btn btn-sec" id="btnRestore">⬆ Restaurar</button>
   </div>
   <div class="frow2">
-    <button class="btn btn-sec" id="btnShare">💬 Compartir orden por WhatsApp</button>
+    <button class="btn btn-sec" id="btnShare">💬 Enviar tabla por WhatsApp</button>
   </div>
 </footer>
 <input type="file" id="fileRestore" accept=".json,application/json" style="display:none">
@@ -560,21 +560,25 @@ $('#btnBackup').addEventListener('click', () => {
     toast('Respaldo bajado: ' + n + ' números y ' + nf + ' fotos.');
   }
 });
-/* ---------- Compartir la orden por WhatsApp (mejora pedida por René 2026-12-21) ---------- */
-$('#btnShare').addEventListener('click', () => {
-  const items = [];
-  let tot = 0;
-  for (const p of PRODUCTS){
-    const o = parseFloat(getV(p).o) || 0;
-    if (o > 0){ items.push(p.code + ' ' + p.desc + ' ' + p.um + ' — ' + o); tot += o; }
-  }
-  if (!items.length){ toast('No hay productos con orden todavía.'); return; }
-  const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  const hoy = new Date();
-  const fecha = hoy.getDate() + ' de ' + MESES[hoy.getMonth()] + ' de ' + hoy.getFullYear();
-  const msg = 'ORDEN — Ferreteria Cosme Patillas\nFecha: ' + fecha + '\n\n' + items.join('\n') + '\n\nTotal: ' + items.length + ' productos · ' + tot + ' unidades';
-  if (navigator.share){ navigator.share({text: msg}).catch(() => {}); }
-  else { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }
+/* ---------- Enviar la TABLA LLENA (PDF) por WhatsApp (corrección de René 2026-12-21: la tabla, no un texto) ---------- */
+$('#btnShare').addEventListener('click', async () => {
+  if (!confirmFaltan('¿La envío así por WhatsApp?')) return;
+  toast('Preparando tu tabla…');
+  try {
+    const built = await buildFilledPDF();
+    const file = new File([built.blob], built.fname, {type: 'application/pdf'});
+    if (navigator.canShare && navigator.canShare({files: [file]})){
+      try {
+        await navigator.share({files: [file]});
+        toast('Tabla lista para enviar: ' + built.n + ' números.');
+        return;
+      } catch(e){
+        if (e && e.name === 'AbortError'){ toast('Envío cancelado: tócalo de nuevo cuando quieras.'); return; }
+      }
+    }
+    download(built.fname, built.blob);
+    toast('Tu tabla bajó como PDF: ' + built.n + ' números.');
+  } catch(e){ toast('No se pudo preparar la tabla. Revisa la conexión e intenta de nuevo.'); }
 });
 $('#btnRestore').addEventListener('click', () => $('#fileRestore').click());
 $('#fileRestore').addEventListener('change', e => {
@@ -634,14 +638,15 @@ function ensurePdfLib(){
   if (!pdfLibReady) pdfLibReady = (async () => { if (!window.PDFLib) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'); })();
   return pdfLibReady;
 }
-$('#btnFill').addEventListener('click', async () => {
+/* Aviso de productos sin contar, compartido por «Llenar el documento» y «Enviar tabla por WhatsApp». */
+function confirmFaltan(pregunta){
   const faltan = PRODUCTS.filter(p => { const v = state[p.code]; return !v || ((v.i === undefined || v.i === '') && (v.o === undefined || v.o === '')); });
-  if (faltan.length){
-    const lista = faltan.slice(0, 10).map(p => p.code).join(', ');
-    if (!confirm('Te faltan ' + faltan.length + ' productos por contar: ' + lista + (faltan.length > 10 ? ' y ' + (faltan.length - 10) + ' más' : '') + '.\n\n¿Lleno el documento así?')) return;
-  }
-  toast('Llenando tu documento…');
-  try {
+  if (!faltan.length) return true;
+  const lista = faltan.slice(0, 10).map(p => p.code).join(', ');
+  return confirm('Te faltan ' + faltan.length + ' productos por contar: ' + lista + (faltan.length > 10 ? ' y ' + (faltan.length - 10) + ' más' : '') + '.\n\n' + pregunta);
+}
+/* Construye el PDF de la tabla llena; lo usan «Llenar el documento» y «Enviar tabla por WhatsApp». */
+async function buildFilledPDF(){
     await ensurePdfLib();
     const bin = atob(PDF_B64);
     const bytes = new Uint8Array(bin.length);
@@ -682,6 +687,14 @@ $('#btnFill').addEventListener('click', async () => {
     const stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const fname = 'Hoja de Ordenes MPC Rev 05.25 — LLENA ' + stamp + '.pdf';
     const blob = new Blob([out], {type: 'application/pdf'});
+    return {blob: blob, fname: fname, n: n};
+}
+$('#btnFill').addEventListener('click', async () => {
+  if (!confirmFaltan('¿Lleno el documento así?')) return;
+  toast('Llenando tu documento…');
+  try {
+    const built = await buildFilledPDF();
+    const fname = built.fname, blob = built.blob, n = built.n;
     const file = new File([blob], fname, {type: 'application/pdf'});
     if (navigator.canShare && navigator.canShare({files: [file]})){
       try {
