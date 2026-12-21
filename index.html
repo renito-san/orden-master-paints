@@ -33,6 +33,7 @@ header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.96);backdro
 .btn{border:0;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:600;cursor:pointer}
 .btn-blue{background:var(--blue);color:#fff}
 .btn-ghost{background:transparent;color:var(--red);font-weight:600}
+.btn-sec{background:var(--blue-soft);color:var(--blue);font-weight:700;border:1.5px solid #dbe2f2}
 .chips{display:flex;gap:7px;margin-top:11px;overflow-x:auto;padding-bottom:1px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{border:1.5px solid var(--line);color:var(--mut);background:#fff;border-radius:999px;padding:6px 14px;font-size:13.5px;white-space:nowrap;cursor:pointer;font-weight:500}
@@ -129,8 +130,8 @@ footer .btn-blue{flex:1}
   <button class="btn btn-blue" id="btnFill">Llenar el documento</button>
   <button class="btn btn-ghost" id="btnClear">Borrar</button>
   <div class="frow2">
-    <button class="btn btn-ghost" id="btnBackup">⬇ Respaldo</button>
-    <button class="btn btn-ghost" id="btnRestore">⬆ Restaurar</button>
+    <button class="btn btn-sec" id="btnBackup">⬇ Respaldo</button>
+    <button class="btn btn-sec" id="btnRestore">⬆ Restaurar</button>
   </div>
 </footer>
 <input type="file" id="fileRestore" accept=".json,application/json" style="display:none">
