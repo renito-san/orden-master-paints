@@ -15,7 +15,7 @@
 :root{--blue:#253c7f;--blue-soft:#eef1f8;--ink:#1a2332;--mut:#8a94a6;--bg:#f6f7f9;--card:#fff;--line:#eceef2;--ok:#1b9e4b;--red:#d92b1c;--radius:16px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:96px;touch-action:manipulation}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:158px;touch-action:manipulation}
 header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 16px 10px}
 .brand{display:flex;align-items:center;gap:12px}
 .brand img{height:44px;width:auto;display:block}
@@ -34,6 +34,8 @@ header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.96);backdro
 .btn-blue{background:var(--blue);color:#fff}
 .btn-ghost{background:transparent;color:var(--red);font-weight:600}
 .btn-sec{background:var(--blue-soft);color:var(--blue);font-weight:700;border:1.5px solid #dbe2f2}
+#btnBackup{position:relative}
+.bkdot{position:absolute;top:5px;right:9px;width:11px;height:11px;border-radius:50%;background:#e67e22;border:2px solid #fff;display:none}
 .chips{display:flex;gap:7px;margin-top:11px;overflow-x:auto;padding-bottom:1px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{border:1.5px solid var(--line);color:var(--mut);background:#fff;border-radius:999px;padding:6px 14px;font-size:13.5px;white-space:nowrap;cursor:pointer;font-weight:500}
@@ -130,8 +132,11 @@ footer .btn-blue{flex:1}
   <button class="btn btn-blue" id="btnFill">Llenar el documento</button>
   <button class="btn btn-ghost" id="btnClear">Borrar</button>
   <div class="frow2">
-    <button class="btn btn-sec" id="btnBackup">⬇ Respaldo</button>
+    <button class="btn btn-sec" id="btnBackup">⬇ Respaldo<span class="bkdot" id="bkDot"></span></button>
     <button class="btn btn-sec" id="btnRestore">⬆ Restaurar</button>
+  </div>
+  <div class="frow2">
+    <button class="btn btn-sec" id="btnShare">💬 Compartir orden por WhatsApp</button>
   </div>
 </footer>
 <input type="file" id="fileRestore" accept=".json,application/json" style="display:none">
@@ -305,6 +310,29 @@ function renderTotals(){
   $('#tCont').textContent = cont + '/' + PRODUCTS.length;
   $('#tOrd').textContent = conOrd;
   $('#tUnits').textContent = units;
+  refreshBackupDot();
+}
+/* Aviso de respaldo pendiente (mejora pedida por René 2026-12-21): punto en el botón Respaldo si hay números nuevos sin respaldar hace más de un día, o nunca se ha respaldado. */
+function dataStamp(){
+  let s = 0, c = 0;
+  for (const k in state){ c++; s += (parseFloat(state[k].i) || 0) + (parseFloat(state[k].o) || 0); }
+  return c + ':' + s;
+}
+function markBackedUp(){
+  try { localStorage.setItem(LSKEY + '_lastbackup', String(Date.now())); localStorage.setItem(LSKEY + '_backupstamp', dataStamp()); } catch(e) {}
+  refreshBackupDot();
+}
+function refreshBackupDot(){
+  const dot = $('#bkDot'); if (!dot) return;
+  let show = false;
+  try {
+    if (Object.keys(state).length){
+      const lb = parseInt(localStorage.getItem(LSKEY + '_lastbackup') || '0');
+      const bs = localStorage.getItem(LSKEY + '_backupstamp');
+      if (dataStamp() !== bs && (!lb || (Date.now() - lb) > 24 * 3600 * 1000)) show = true;
+    }
+  } catch(e) {}
+  dot.style.display = show ? 'block' : 'none';
 }
 function matchFilter(p){
   const v = getV(p), counted = hasInv(v);
@@ -524,12 +552,29 @@ $('#btnBackup').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(payload)], {type: 'application/json'});
   const file = new File([blob], fname, {type: 'application/json'});
   if (navigator.canShare && navigator.canShare({files: [file]})){
-    navigator.share({files: [file]}).catch(() => {});
+    navigator.share({files: [file]}).then(() => markBackedUp()).catch(() => {});
     toast('Respaldo listo: ' + n + ' números y ' + nf + ' fotos.');
   } else {
     download(fname, blob);
+    markBackedUp();
     toast('Respaldo bajado: ' + n + ' números y ' + nf + ' fotos.');
   }
+});
+/* ---------- Compartir la orden por WhatsApp (mejora pedida por René 2026-12-21) ---------- */
+$('#btnShare').addEventListener('click', () => {
+  const items = [];
+  let tot = 0;
+  for (const p of PRODUCTS){
+    const o = parseFloat(getV(p).o) || 0;
+    if (o > 0){ items.push(p.code + ' ' + p.desc + ' ' + p.um + ' — ' + o); tot += o; }
+  }
+  if (!items.length){ toast('No hay productos con orden todavía.'); return; }
+  const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const hoy = new Date();
+  const fecha = hoy.getDate() + ' de ' + MESES[hoy.getMonth()] + ' de ' + hoy.getFullYear();
+  const msg = 'ORDEN — Ferreteria Cosme Patillas\nFecha: ' + fecha + '\n\n' + items.join('\n') + '\n\nTotal: ' + items.length + ' productos · ' + tot + ' unidades';
+  if (navigator.share){ navigator.share({text: msg}).catch(() => {}); }
+  else { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }
 });
 $('#btnRestore').addEventListener('click', () => $('#fileRestore').click());
 $('#fileRestore').addEventListener('change', e => {
@@ -576,6 +621,7 @@ $('#fileRestore').addEventListener('change', e => {
       for (const k of Object.keys(cleanFotos)){ USERPHOTOS[k] = cleanFotos[k]; idbSet(k, cleanFotos[k]); }
     }
     render();
+    markBackedUp();
     toast('Respaldo restaurado: ' + partes.join(' y ') + '.');
   }).catch(() => toast('No se pudo leer el archivo.'));
 });
