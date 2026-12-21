@@ -188,6 +188,35 @@ try {
     localStorage.setItem(LSKEY + '_mig_bonewhite', '1');
   }
 } catch(e) {}
+/* Reparación 2026-12-21 (tarde): en el teléfono de René la migración del piso no quedó aplicada (una pestaña vieja de la app re-guardó el estado anterior y la bandera impidió re-migrar; el 3/4 del Anti Slip Red apareció en Spanish Tile, producto nuevo que él nunca contó). Si la fila 126 tiene datos, ese dato SOLO puede ser del Anti Slip Red sin migrar: se rota el bloque 126-141 a +2 una vez. */
+try {
+  if (!localStorage.getItem(LSKEY + '_repair_floor2')) {
+    if (state['126_1']) {
+      const ns = {};
+      for (const k in state) {
+        const m = k.match(/^(\d+)_1$/); const r = m ? parseInt(m[1]) : 0;
+        ns[(r >= 126 && r <= 141) ? (r + 2) + '_1' : k] = state[k];
+      }
+      state = ns; save();
+    }
+    if (!state['126_1']) localStorage.setItem(LSKEY + '_repair_floor2', '1');
+  }
+} catch(e) {}
+/* Reparación Bone White (misma lógica): si quedan datos en las filas 72/73 (hoy sin producto), la migración de los Semigloss no quedó aplicada; se rota el mapa una vez. */
+try {
+  if (!localStorage.getItem(LSKEY + '_repair_bonewhite')) {
+    if (state['72_1'] || state['73_1']) {
+      const BWMAP = {'68_1':'66_1','69_1':'67_1','70_1':'68_1','71_1':'69_1','72_1':'70_1','73_1':'71_1'};
+      const ns = {};
+      for (const k in state) {
+        if (k === '66_1' || k === '67_1') continue;
+        ns[BWMAP[k] || k] = state[k];
+      }
+      state = ns; save();
+    }
+    if (!state['72_1'] && !state['73_1']) localStorage.setItem(LSKEY + '_repair_bonewhite', '1');
+  }
+} catch(e) {}
 let filter = 'all', query = '';
 /* Orden de vista (opción C, pedido de René 2026-12-21): linea / acabado / codigo. Solo cambia la vista; no toca filas, posmap ni el documento. */
 let sortMode = 'linea';
@@ -224,6 +253,8 @@ function openFotoDB(){ return new Promise(res => { try { const rq = indexedDB.op
 function idbAll(){ return new Promise(res => { if (!fotoDB) return res(); try { const rq = fotoDB.transaction('fotos').objectStore('fotos').openCursor(); rq.onsuccess = e => { const c = e.target.result; if (c){ USERPHOTOS[c.key] = c.value; c.continue(); } else { try {
         if (!localStorage.getItem(LSKEY + '_mig_floor2_fotos_fix')) { const snap = {}; for (const k of Object.keys(USERPHOTOS)) { const m = k.match(/^(\d+)_1$/); const r = m ? parseInt(m[1]) : 0; if (r >= 126 && r <= 141) snap[k] = USERPHOTOS[k]; } for (const k of Object.keys(snap)) { const nk = (parseInt(k) + 2) + '_1'; USERPHOTOS[nk] = snap[k]; idbSet(nk, snap[k]); } for (const k of ['126_1','127_1']) { if (snap[k] !== undefined) { delete USERPHOTOS[k]; idbDel(k); } } localStorage.setItem(LSKEY + '_mig_floor2_fotos_fix', '1'); }
         if (!localStorage.getItem(LSKEY + '_mig_bonewhite_fotos')) { const BWMAP = {'68_1':'66_1','69_1':'67_1','70_1':'68_1','71_1':'69_1','72_1':'70_1','73_1':'71_1'}; const snap = {}; for (const k of Object.keys(BWMAP)) { if (USERPHOTOS[k] !== undefined) snap[k] = USERPHOTOS[k]; } for (const k of Object.keys(snap)) { USERPHOTOS[BWMAP[k]] = snap[k]; idbSet(BWMAP[k], snap[k]); } for (const k of ['72_1','73_1']) { delete USERPHOTOS[k]; idbDel(k); } if (snap['68_1'] === undefined) { delete USERPHOTOS['66_1']; idbDel('66_1'); } if (snap['69_1'] === undefined) { delete USERPHOTOS['67_1']; idbDel('67_1'); } localStorage.setItem(LSKEY + '_mig_bonewhite_fotos', '1'); }
+        if (!localStorage.getItem(LSKEY + '_repair_floor2_fotos')) { if (USERPHOTOS['126_1'] !== undefined) { const snap = {}; for (const k of Object.keys(USERPHOTOS)) { const m = k.match(/^(\d+)_1$/); const r = m ? parseInt(m[1]) : 0; if (r >= 126 && r <= 141) snap[k] = USERPHOTOS[k]; } for (const k of Object.keys(snap)) { const nk = (parseInt(k) + 2) + '_1'; USERPHOTOS[nk] = snap[k]; idbSet(nk, snap[k]); } for (const k of ['126_1','127_1']) { if (snap[k] !== undefined) { delete USERPHOTOS[k]; idbDel(k); } } } if (USERPHOTOS['126_1'] === undefined) localStorage.setItem(LSKEY + '_repair_floor2_fotos', '1'); }
+        if (!localStorage.getItem(LSKEY + '_repair_bonewhite_fotos')) { if (USERPHOTOS['72_1'] !== undefined || USERPHOTOS['73_1'] !== undefined) { const BWMAP = {'68_1':'66_1','69_1':'67_1','70_1':'68_1','71_1':'69_1','72_1':'70_1','73_1':'71_1'}; const snap = {}; for (const k of Object.keys(BWMAP)) { if (USERPHOTOS[k] !== undefined) snap[k] = USERPHOTOS[k]; } for (const k of Object.keys(snap)) { USERPHOTOS[BWMAP[k]] = snap[k]; idbSet(BWMAP[k], snap[k]); } for (const k of ['72_1','73_1']) { delete USERPHOTOS[k]; idbDel(k); } if (snap['68_1'] === undefined) { delete USERPHOTOS['66_1']; idbDel('66_1'); } if (snap['69_1'] === undefined) { delete USERPHOTOS['67_1']; idbDel('67_1'); } } if (USERPHOTOS['72_1'] === undefined && USERPHOTOS['73_1'] === undefined) localStorage.setItem(LSKEY + '_repair_bonewhite_fotos', '1'); }
       } catch(e) {} res(); } }; rq.onerror = () => res(); } catch(e){ res(); } }); }
 function idbSet(k, v){ try { if (fotoDB) fotoDB.transaction('fotos', 'readwrite').objectStore('fotos').put(v, k); } catch(e){} }
 function idbDel(k){ try { if (fotoDB) fotoDB.transaction('fotos', 'readwrite').objectStore('fotos').delete(k); } catch(e){} }
