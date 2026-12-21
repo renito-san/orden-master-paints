@@ -656,8 +656,10 @@ async function buildFilledPDF(){
       const fstr = MESES[hoy.getMonth()] + ' ' + hoy.getDate() + ' ' + hoy.getFullYear();
       const pg = pages[fp.p]; const Hf = pg.getHeight();
       const fontB = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
-      pg.drawRectangle({x: fp.x0 - 1, y: Hf - fp.yb - 0.5, width: (fp.x1 - fp.x0) + 2, height: (fp.yb - fp.yt) + 1, color: PDFLib.rgb(1, 1, 1)});
-      pg.drawText(fstr, {x: fp.x0, y: Hf - fp.yb + 2.1, size: 10.5, font: fontB});
+      pg.drawRectangle({x: fp.x0 - 1, y: Hf - fp.yb - 0.5, width: 81.5, height: (fp.yb - fp.yt) + 1, color: PDFLib.rgb(1, 1, 1)});
+      let sz = 9.5;
+      while (sz > 7.5 && fontB.widthOfTextAtSize(fstr, sz) > 80) sz -= 0.25;
+      pg.drawText(fstr, {x: fp.x0, y: Hf - fp.yb + sz * 0.2, size: sz, font: fontB});
     }
     const out = await doc.save();
     const d = new Date();
